@@ -23,11 +23,10 @@ const protect = (req, res, next) => {
 };
 
 const memberOnly = (req, res, next) => {
-  if (req.user && req.user.role === 'member') {
+  if (req.user && (req.user.role === 'member' || req.user.role === 'admin')) {
     next();
   } else {
-    res.status(403).json({ message: 'Acesso negado. Área restrita a membros do MuseuTech.' });
+    res.status(403).json({ message: 'Acesso negado. Apenas membros ou admins podem ver estas mensagens.' });
   }
 };
-
 module.exports = { protect, memberOnly };

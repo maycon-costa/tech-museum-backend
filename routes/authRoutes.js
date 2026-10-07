@@ -1,4 +1,3 @@
-// routes/authRoutes.js
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
@@ -40,7 +39,7 @@ router.post('/login', async (req, res) => {
     if (!isMatch) return res.status(400).json({ message: 'Credenciais inválidas.' });
 
     const token = jwt.sign(
-      { id: user._id, role: user.role }, 
+      { id: user._id, name:user.name, role: user.role }, 
       process.env.JWT_SECRET, 
       { expiresIn: '1d' }
     );

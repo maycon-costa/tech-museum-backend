@@ -1,11 +1,24 @@
+const upload = require('../middleware/uploadMiddleware');
 const express = require('express');
 const router = express.Router();
 const BlogPost = require('../models/BlogPost');
 const { protect, memberOnly } = require('../middleware/authMiddleware');
 
-router.post('/', protect, memberOnly, async (req, res, next) => {
+router.post('/', protect, memberOnly, upload.single('image'), async (req, res, next) => {
   try {
-    const newPost = new BlogPost(req.body);
+    if (!req.file) {
+      res.status(400);
+      throw new Error('É obrigatório enviar uma imagem de capa para o post.');
+    }
+
+    const postData = {
+      title: JSON.parse(req.body.title),
+      content: JSON.parse(req.body.content),
+      author: req.body.author,
+      imageUrl: req.file.path 
+    };
+
+    const newPost = new BlogPost(postData); 
     const createdPost = await newPost.save();
     res.status(201).json(createdPost);
   } catch (error) {
@@ -33,15 +46,40 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.put('/:id', protect, memberOnly, async (req, res, next) => {
+router.get('/:id', async (req, res, next) => {
   try {
-    const updatedPost = await BlogPost.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const post = await BlogPost.findById(req.params.id);
     
-    if (!updatedPost) {
+    if (!post) {
       res.status(404);
       throw new Error('Post não encontrado');
     }
     
+    res.status(200).json(post);
+  } catch (error) {
+    next(error); 
+  }
+});
+
+router.put('/:id', protect, memberOnly, upload.single('image'), async (req, res, next) => {
+  try {
+    let post = await BlogPost.findById(req.params.id);
+    if (!post) {
+      res.status(404);
+      throw new Error('Post não encontrado');
+    }
+
+    const title = req.body.title ? JSON.parse(req.body.title) : post.title;
+    const content = req.body.content ? JSON.parse(req.body.content) : post.content;
+
+    const updatedData = {
+      title,
+      content,
+      author: req.body.author || post.author,
+      imageUrl: req.file ? req.file.path : post.imageUrl
+    };
+
+    const updatedPost = await BlogPost.findByIdAndUpdate(req.params.id, updatedData, { new: true, runValidators: true });
     res.status(200).json(updatedPost);
   } catch (error) {
     next(error);
@@ -51,12 +89,10 @@ router.put('/:id', protect, memberOnly, async (req, res, next) => {
 router.delete('/:id', protect, memberOnly, async (req, res, next) => {
   try {
     const post = await BlogPost.findByIdAndDelete(req.params.id);
-    
     if (!post) {
       res.status(404);
       throw new Error('Post não encontrado');
     }
-    
     res.status(200).json({ message: 'Post removido com sucesso', id: req.params.id });
   } catch (error) {
     next(error);
