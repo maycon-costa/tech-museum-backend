@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
+const testimonialRoutes = require('./routes/testimonialRoutes');
 require('dotenv').config();
 
 const { errorHandler } = require('./middleware/errorMiddleware');
@@ -51,3 +52,5 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Servidor rodando na porta ${PORT}`);
 });
+
+app.use('/api/testimonials', testimonialRoutes);

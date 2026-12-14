@@ -3,10 +3,11 @@ const router = express.Router();
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { protect, memberOnly } = require('../middleware/authMiddleware');
 
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
 
     const userExists = await User.findOne({ email });
     if (userExists) return res.status(400).json({ message: 'E-mail já cadastrado.' });
@@ -18,7 +19,7 @@ router.post('/register', async (req, res) => {
       name,
       email,
       password: hashedPassword,
-      role: role || 'user'
+      role: 'user' 
     });
     
     await newUser.save();
@@ -39,7 +40,7 @@ router.post('/login', async (req, res) => {
     if (!isMatch) return res.status(400).json({ message: 'Credenciais inválidas.' });
 
     const token = jwt.sign(
-      { id: user._id, name:user.name, role: user.role }, 
+      { id: user._id, name: user.name, role: user.role }, 
       process.env.JWT_SECRET, 
       { expiresIn: '1d' }
     );
@@ -51,6 +52,49 @@ router.post('/login', async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: 'Erro ao fazer login', error: error.message });
+  }
+});
+
+router.get('/', protect, memberOnly, async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    res.status(200).json(users);
+  } catch (error) {
+    res.status(500).json({ message: 'Erro ao listar utilizadores.', error: error.message });
+  }
+});
+
+router.put('/:id', protect, memberOnly, async (req, res) => {
+  try {
+    const { name, role } = req.body;
+    
+    const updatedUser = await User.findByIdAndUpdate(
+      req.params.id,
+      { name, role },
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: 'Utilizador não encontrado.' });
+    }
+
+    res.status(200).json(updatedUser);
+  } catch (error) {
+    res.status(500).json({ message: 'Erro ao atualizar o utilizador.', error: error.message });
+  }
+});
+
+router.delete('/:id', protect, memberOnly, async (req, res) => {
+  try {
+    const deletedUser = await User.findByIdAndDelete(req.params.id);
+    
+    if (!deletedUser) {
+      return res.status(404).json({ message: 'Utilizador não encontrado.' });
+    }
+
+    res.status(200).json({ message: 'Utilizador removido com sucesso.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Erro ao remover o utilizador.', error: error.message });
   }
 });
 
